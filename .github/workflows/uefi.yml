@@ -1,0 +1,26 @@
+name: UEFI (dipper)
+on:
+  push:
+    paths: ['.github/workflows/uefi.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential uuid-dev iasl git nasm python-is-python3 gettext gcc-aarch64-linux-gnu clang llvm device-tree-compiler
+      - name: Fetch edk2-msm (pinned)
+        run: |
+          git init edk2-msm && cd edk2-msm
+          git fetch --depth 1 https://github.com/edk2-porting/edk2-msm.git e1952621f419f8db60ed28271264e1b5184c571d
+          git checkout FETCH_HEAD
+          git config --global url.https://github.com/freetype/freetype.git.insteadOf https://gitlab.freedesktop.org/freetype/freetype.git
+      - name: Build
+        run: cd edk2-msm && ./build.sh --device dipper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot-dipper
+          path: edk2-msm/boot-dipper.img
+          if-no-files-found: error
