@@ -21,6 +21,7 @@ jobs:
           rm filter/AudFilter.inf
           sed -i 's/AudFilter\.inf"/AudFilter.inx"/; s/<DriverTargetPlatform>Universal/<DriverTargetPlatform>Desktop/' filter/AudFilter.vcxproj
           sed -i '/ReadMe.txt/d' filter/AudFilter.vcxproj
+          grep -q FilesToPackage filter/AudFilter.vcxproj || sed -i 's#</Project>#<ItemGroup><FilesToPackage Include="$(TargetPath)" /></ItemGroup></Project>#' filter/AudFilter.vcxproj
           cp Directory.Build.props filter/
           sed -i 's#$(MSBuildThisFileDirectory)packages#$(MSBuildThisFileDirectory)..\\packages#g' filter/Directory.Build.props
       - name: Add WDK host tools to PATH

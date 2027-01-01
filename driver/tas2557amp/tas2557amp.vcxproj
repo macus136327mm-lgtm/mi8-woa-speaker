@@ -29,4 +29,5 @@
     <Inf Include="tas2557amp.inx" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ItemGroup><FilesToPackage Include="$(TargetPath)" /></ItemGroup>
 </Project>
