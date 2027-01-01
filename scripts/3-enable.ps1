@@ -9,5 +9,5 @@ if (-not $amp -or $amp.Status -ne 'OK') { throw '功放驱动没有正常启动�
 if (-not (Test-Path HKLM:\SYSTEM\CurrentControlSet\Services\AudFilter)) { throw 'AudFilter 服务不存在，请拍照发给我' }
 if (-not $aud) { throw '没有高通声卡设备: 先安装高通音频驱动包，再运行本步' }
 $cur = Get-Filters $aud.InstanceId
-if ($cur -notcontains 'AudFilter') { Set-UpperFilters $aud.InstanceId (@($cur) + 'AudFilter') }
+if ($cur -notcontains 'AudFilter') { Set-UpperFilters $aud.InstanceId @(@($cur) + 'AudFilter' | Where-Object { $_ }) }
 Write-Host '完成。请重启，然后把音量调到最低再测试。'
