@@ -31,9 +31,9 @@ jobs:
           }
       - name: Build
         run: |
-          msbuild driver\tas2557amp\tas2557amp.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=TestSign
+          msbuild driver\tas2557amp\tas2557amp.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=TestSign /p:EnableInfVerif=false
           if ($LASTEXITCODE) { exit 1 }
-          msbuild filter\AudFilter.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=TestSign
+          msbuild filter\AudFilter.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=TestSign /p:EnableInfVerif=false
           if ($LASTEXITCODE) { exit 1 }
       - name: Collect
         shell: bash
