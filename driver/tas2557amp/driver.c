@@ -120,7 +120,7 @@ static NTSTATUS Select(CTX *c, UCHAR book, UCHAR page)
 static NTSTATUS Play(CTX *c, const UCHAR *p)
 {
     NTSTATUS status = STATUS_SUCCESS;
-    UCHAR buf[256], v;
+    UCHAR buf[256], v = 0;
 
     while (*p && NT_SUCCESS(status)) {
         switch (*p) {

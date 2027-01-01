@@ -29,6 +29,11 @@ jobs:
           foreach ($arch in 'x64','x86') {
             Get-Item packages\Microsoft.Windows.WDK.*\c\bin\10.0.26100.0\$arch | ForEach-Object { $_.FullName | Add-Content $env:GITHUB_PATH }
           }
+      - name: Inspect InfVerif step
+        shell: bash
+        run: |
+          sed -n '670,705p' packages/Microsoft.Windows.WDK.ARM64.*/c/build/10.0.26100.0/WindowsDriver.common.targets
+          find packages -iname 'InfVerif*'
       - name: Build
         run: |
           msbuild driver\tas2557amp\tas2557amp.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=TestSign /p:EnableInfVerif=false
