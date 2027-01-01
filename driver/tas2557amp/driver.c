@@ -37,9 +37,17 @@ typedef struct {
     PUCHAR Seq[SEQ_COUNT];
     UCHAR Book, Page;
     LARGE_INTEGER LastStart;
+    ULONG DiagOffset, DiagReg;  /* operation being played */
 } CTX;
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(CTX, GetCtx)
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(WDFDEVICE, GetWorkDevice)
+
+/* Readable with: reg query HKLM\SYSTEM\CurrentControlSet\Services\tas2557amp */
+static VOID Diag(PCWSTR name, ULONG value)
+{
+    RtlWriteRegistryValue(RTL_REGISTRY_SERVICES, L"tas2557amp", name, REG_DWORD,
+                          &value, sizeof(value));
+}
 
 static VOID SleepMs(ULONG ms)
 {
@@ -121,8 +129,14 @@ static NTSTATUS Play(CTX *c, const UCHAR *p)
 {
     NTSTATUS status = STATUS_SUCCESS;
     UCHAR buf[256], v = 0;
+    const UCHAR *begin = p;
 
     while (*p && NT_SUCCESS(status)) {
+        c->DiagOffset = (ULONG)(p - begin);
+        if (*p == 1)
+            c->DiagReg = (p[2] << 16) | (p[3] << 8) | p[4];
+        else if (*p == 3)
+            c->DiagReg = (p[1] << 16) | (p[2] << 8) | p[3];
         switch (*p) {
         case 1:
             status = Select(c, p[2], p[3]);
@@ -325,14 +339,32 @@ static NTSTATUS OnD0Entry(WDFDEVICE dev, WDF_POWER_DEVICE_STATE previous)
 
     UNREFERENCED_PARAMETER(previous);
     WdfWaitLockAcquire(c->Lock, NULL);
+    Diag(L"Step", 1);               /* driving reset low */
     status = SetReset(c, 0);
     SleepMs(5);
-    if (NT_SUCCESS(status))
+    if (NT_SUCCESS(status)) {
+        Diag(L"Step", 2);           /* releasing reset */
         status = SetReset(c, 1);
+    }
     SleepMs(2);
     c->Book = c->Page = 0xff;
-    if (NT_SUCCESS(status))
+    Diag(L"ResetStatus", (ULONG)status);
+    if (NT_SUCCESS(status)) {
+        UCHAR id = 0;
+        NTSTATUS probe;
+
+        Diag(L"Step", 3);           /* reading the revision register */
+        probe = Select(c, 0, 0);
+        if (NT_SUCCESS(probe))
+            probe = I2cRead(c, 3, &id);
+        Diag(L"ProbeStatus", (ULONG)probe);
+        Diag(L"ProbeId", id);
+        Diag(L"Step", 4);           /* init sequence */
         status = Play(c, c->Seq[SEQ_INIT]);
+        Diag(L"InitStatus", (ULONG)status);
+        Diag(L"InitOffset", c->DiagOffset);
+        Diag(L"InitReg", c->DiagReg);
+    }
     c->Ready = NT_SUCCESS(status);
     c->LastStart.QuadPart = 0;
     WdfWaitLockRelease(c->Lock);

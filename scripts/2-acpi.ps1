@@ -7,5 +7,8 @@ if ($hash -ne $expected) { throw '当前 ACPI 表和制作补丁时的不一样(
 $aml = Need 'DSDT.aml'
 Write-Host '警告: 如果改完后蓝屏进不了系统，需要用电脑离线删除注册表项才能恢复。'
 if ((Read-Host '已备份且有恢复办法，输入 YES 继续') -cne 'YES') { return }
-Run (Need 'asl.exe') @('/loadtable', $aml)
+# asl.exe returns 1 even when it succeeds, so check its message instead
+$out = & (Need 'asl.exe') /loadtable $aml | Out-String
+$out
+if ($out -notmatch 'succeeded') { throw 'ACPI 表加载失败' }
 Write-Host '完成。请重启，进系统后运行第3步。'
