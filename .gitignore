@@ -1,3 +1,8 @@
 *.bin
 *.ftcfg
-*_seq.h
+*_seq.bin
+*.aml
+*.reg
+packages/
+up/
+out/
