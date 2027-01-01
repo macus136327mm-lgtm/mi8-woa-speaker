@@ -23,6 +23,11 @@ jobs:
           sed -i '/ReadMe.txt/d' filter/AudFilter.vcxproj
           cp Directory.Build.props filter/
           sed -i 's#$(MSBuildThisFileDirectory)packages#$(MSBuildThisFileDirectory)..\\packages#g' filter/Directory.Build.props
+      - name: Show tool locations
+        shell: bash
+        run: |
+          ls packages
+          find packages -iname 'stampinf*' -o -iname 'inf2cat*' -o -iname '*.props' | grep -v '/Lib/' | head -60
       - name: Build
         run: |
           msbuild driver\tas2557amp\tas2557amp.vcxproj /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=TestSign
