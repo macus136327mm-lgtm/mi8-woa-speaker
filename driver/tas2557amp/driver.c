@@ -78,7 +78,7 @@ static NTSTATUS I2cWrite(CTX *c, PUCHAR buf, ULONG len)
 
     WDF_MEMORY_DESCRIPTOR_INIT_BUFFER(&in, buf, len);
     WDF_REQUEST_SEND_OPTIONS_INIT(&opt, WDF_REQUEST_SEND_OPTION_TIMEOUT);
-    opt.Timeout = WDF_REL_TIMEOUT_IN_SEC(1);
+    opt.Timeout = WDF_REL_TIMEOUT_IN_SEC(3);
     return WdfIoTargetSendWriteSynchronously(c->I2c, NULL, &in, NULL, &opt, NULL);
 }
 
@@ -92,8 +92,20 @@ static NTSTATUS I2cRead(CTX *c, UCHAR reg, PUCHAR value)
         return status;
     WDF_MEMORY_DESCRIPTOR_INIT_BUFFER(&out, value, 1);
     WDF_REQUEST_SEND_OPTIONS_INIT(&opt, WDF_REQUEST_SEND_OPTION_TIMEOUT);
-    opt.Timeout = WDF_REL_TIMEOUT_IN_SEC(1);
+    opt.Timeout = WDF_REL_TIMEOUT_IN_SEC(3);
     return WdfIoTargetSendReadSynchronously(c->I2c, NULL, &out, NULL, &opt, NULL);
+}
+
+/* One register read, recording its status and how long it took. */
+static VOID Probe(CTX *c, PCWSTR statusName, PCWSTR msName, PCWSTR idName)
+{
+    UCHAR id = 0;
+    ULONGLONG start = KeQueryInterruptTime();
+    NTSTATUS status = I2cRead(c, 3, &id);   /* revision register, current page */
+
+    Diag(msName, (ULONG)((KeQueryInterruptTime() - start) / 10000));
+    Diag(statusName, (ULONG)status);
+    Diag(idName, id);
 }
 
 static NTSTATUS WriteReg(CTX *c, UCHAR reg, UCHAR value)
@@ -342,23 +354,18 @@ static NTSTATUS OnD0Entry(WDFDEVICE dev, WDF_POWER_DEVICE_STATE previous)
     Diag(L"Step", 1);               /* driving reset low */
     status = SetReset(c, 0);
     SleepMs(5);
+    if (NT_SUCCESS(status))         /* chip held in reset: a healthy bus NACKs at once */
+        Probe(c, L"LowStatus", L"LowMs", L"LowId");
     if (NT_SUCCESS(status)) {
         Diag(L"Step", 2);           /* releasing reset */
         status = SetReset(c, 1);
     }
-    SleepMs(2);
+    SleepMs(20);
     c->Book = c->Page = 0xff;
     Diag(L"ResetStatus", (ULONG)status);
     if (NT_SUCCESS(status)) {
-        UCHAR id = 0;
-        NTSTATUS probe;
-
-        Diag(L"Step", 3);           /* reading the revision register */
-        probe = Select(c, 0, 0);
-        if (NT_SUCCESS(probe))
-            probe = I2cRead(c, 3, &id);
-        Diag(L"ProbeStatus", (ULONG)probe);
-        Diag(L"ProbeId", id);
+        Diag(L"Step", 3);           /* reading with the chip out of reset */
+        Probe(c, L"ProbeStatus", L"ProbeMs", L"ProbeId");
         Diag(L"Step", 4);           /* init sequence */
         status = Play(c, c->Seq[SEQ_INIT]);
         Diag(L"InitStatus", (ULONG)status);
