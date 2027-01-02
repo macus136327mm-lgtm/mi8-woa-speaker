@@ -383,7 +383,7 @@ static NTSTATUS OnD0Entry(WDFDEVICE dev, WDF_POWER_DEVICE_STATE previous)
         UCHAR id = 0;
         Diag(L"Step", 10);
         Diag(L"CtlStatus", (ULONG)I2cRead(c, 3, &id));  /* let the controller try first */
-        BbRun();
+        PinDump();
         Diag(L"Step", 11);
         status = STATUS_DEVICE_NOT_READY;               /* diagnostic run only */
     } else if (NT_SUCCESS(status)) {
