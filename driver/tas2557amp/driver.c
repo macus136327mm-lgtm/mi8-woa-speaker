@@ -49,6 +49,20 @@ static VOID Diag(PCWSTR name, ULONG value)
                           &value, sizeof(value));
 }
 
+static VOID DiagFlush(void)
+{
+    UNICODE_STRING path = RTL_CONSTANT_STRING(
+        L"\\Registry\\Machine\\System\\CurrentControlSet\\Services\\tas2557amp");
+    OBJECT_ATTRIBUTES oa;
+    HANDLE key;
+
+    InitializeObjectAttributes(&oa, &path, OBJ_KERNEL_HANDLE | OBJ_CASE_INSENSITIVE, NULL, NULL);
+    if (NT_SUCCESS(ZwOpenKey(&key, KEY_READ, &oa))) {
+        ZwFlushKey(key);
+        ZwClose(key);
+    }
+}
+
 static VOID SleepMs(ULONG ms)
 {
     LARGE_INTEGER t;
@@ -343,6 +357,8 @@ static NTSTATUS OnRelease(WDFDEVICE dev, WDFCMRESLIST res)
     return STATUS_SUCCESS;
 }
 
+#include "bitbang.h"
+
 static EVT_WDF_DEVICE_D0_ENTRY OnD0Entry;
 static NTSTATUS OnD0Entry(WDFDEVICE dev, WDF_POWER_DEVICE_STATE previous)
 {
@@ -363,7 +379,14 @@ static NTSTATUS OnD0Entry(WDFDEVICE dev, WDF_POWER_DEVICE_STATE previous)
     SleepMs(20);
     c->Book = c->Page = 0xff;
     Diag(L"ResetStatus", (ULONG)status);
-    if (NT_SUCCESS(status)) {
+    if (NT_SUCCESS(status) && BbArmed()) {
+        UCHAR id = 0;
+        Diag(L"Step", 10);
+        Diag(L"CtlStatus", (ULONG)I2cRead(c, 3, &id));  /* let the controller try first */
+        BbRun();
+        Diag(L"Step", 11);
+        status = STATUS_DEVICE_NOT_READY;               /* diagnostic run only */
+    } else if (NT_SUCCESS(status)) {
         Diag(L"Step", 3);           /* reading with the chip out of reset */
         Probe(c, L"ProbeStatus", L"ProbeMs", L"ProbeId");
         Diag(L"Step", 4);           /* init sequence */
